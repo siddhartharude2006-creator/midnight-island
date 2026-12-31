@@ -1,0 +1,154 @@
+/* Motion only, loaded after style.css. Layout and colour live there.
+   Everything sits inside no-preference, so reduced motion gets the plain page (pseudo-elements included).
+   Entrances use fill "backwards": when one ends, or never runs, the element is simply in its normal state. */
+@media (prefers-reduced-motion:no-preference){
+
+/* ── Shared moves (individual scale/translate leave existing transforms alone) ── */
+@keyframes m-fade{from{opacity:0}}
+@keyframes m-up{from{opacity:0;transform:translateY(28px)}}
+@keyframes m-pop{0%{opacity:0;scale:.4}60%{opacity:1;scale:1.09}80%{scale:.97}}
+@keyframes m-beat{0%,40%,100%{transform:scale(1)}12%{transform:scale(1.13)}22%{transform:scale(1.02)}30%{transform:scale(1.09)}}
+.row button,.quick button,#lock button,.paper .close,#d-photo .close{transition:transform .16s cubic-bezier(.2,1.6,.4,1)}
+:is(.row,.quick,#lock,.paper,#d-photo) button:not(.page):active{transform:scale(.95)}
+.m-rel{position:relative}
+.m-rip{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.m-rip b{position:absolute;border-radius:50%;background:currentColor}
+#m-layer{position:fixed;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none;z-index:60}
+#m-layer b{position:absolute;left:0;top:0;line-height:1;font-weight:400}
+
+/* ── Lock ── */
+#lock{overflow:hidden}
+#lock::before,#lock::after{content:"";position:absolute;z-index:-1;inset:0 -280px -280px 0;background-size:280px 280px;animation:m-drift 70s linear infinite;
+ background-image:radial-gradient(1.6px 1.6px at 40px 60px,#fbf3e2,#0000),radial-gradient(1.2px 1.2px at 190px 30px,#fbf3e2cc,#0000),radial-gradient(1.4px 1.4px at 120px 170px,#ffc873,#0000),radial-gradient(1px 1px at 250px 220px,#fbf3e2,#0000)}
+#lock::after{background-size:280px 280px;background-position:130px 90px;opacity:.55;animation-duration:115s;animation-direction:reverse}
+@keyframes m-drift{to{transform:translate(-280px,-280px)}}
+#lock svg{animation:m-beat 1.7s ease-in-out infinite;overflow:visible;transition:scale .5s cubic-bezier(.2,1.8,.4,1),opacity .35s}
+#lock .hole{transform-box:fill-box;transform-origin:center;transition:transform .3s,opacity .2s .2s}
+#lock.m-open svg{scale:1.15}
+#lock.m-open .hole{transform:rotate(90deg);opacity:0}
+#lock h1{animation:m-up .6s cubic-bezier(.2,.9,.3,1) backwards}
+#lock form>*{animation:m-up .5s .12s cubic-bezier(.2,.9,.3,1) backwards}
+
+/* ── Welcome: starts when ui-motion.js adds .m-in ── */
+#welcome{transition:opacity .7s,transform .7s cubic-bezier(.4,0,.8,.4)}
+#welcome.gone{transform:translateY(40px)}
+.m-in :is(.when,.line,.small){animation:m-up .6s cubic-bezier(.2,.9,.3,1) backwards}
+.m-in .line{animation-delay:.35s}
+.m-in .small{animation-delay:.75s}
+.m-w,.m-l{display:inline-block;font-weight:inherit}
+.m-w{max-width:100%}
+.m-in .m-l{animation:m-letter .55s calc(.1s + var(--i)*22ms) cubic-bezier(.2,1.3,.4,1) backwards;transform-origin:50% 100%}
+@keyframes m-letter{from{opacity:0;transform:perspective(500px) translateY(.35em) rotateX(-85deg)}}
+#welcome h1 i{display:inline-block}
+.m-in h1 i{animation:m-pop .6s .6s backwards,m-beat 1.7s 1.3s ease-in-out infinite}
+.m-in .who button{animation:m-card .6s .45s cubic-bezier(.2,1.3,.4,1) backwards}
+.m-in .who button+button{animation-delay:.57s}
+@keyframes m-card{from{opacity:0;transform:perspective(700px) translateY(40px) rotateX(-40deg)}}
+.who button,.who i{transition:transform .2s cubic-bezier(.2,1.7,.4,1)}
+@media (hover:hover){
+ .who button:hover{transform:translateY(-4px) scale(1.02)}
+ .who button:hover i{transform:rotate(-14deg) scale(1.18)}
+}
+.who button:active{transform:translateY(2px) scale(.95)}
+.who button:active i{transform:scale(.85)}
+
+/* ── Dialogs: opening ── */
+dialog[open]::backdrop{animation:m-fade .3s}
+/* Sheets share one spring; the variables give each its own accent. */
+#d-wish[open],#d-say[open],#d-heart[open],#d-clock[open]{animation:m-spring .5s backwards}
+#d-wish{--r:-5deg}                                  /* sways up like a lantern */
+#d-say{--x:70px;--s:.6;transform-origin:100% 100%}  /* grows out of the speech button */
+#d-heart{--s:.9}
+#d-clock{--r:7deg;transform-origin:50% -30%}        /* swings like a pendulum */
+@keyframes m-spring{
+ 0%{opacity:0;transform:translate(var(--x,0px),45vh) rotate(var(--r,0deg)) scale(var(--s,1));animation-timing-function:cubic-bezier(.2,.8,.4,1)}
+ 55%{opacity:1;transform:translate(0px,-14px) rotate(calc(var(--r,0deg)*-.3)) scale(1.02);animation-timing-function:ease-in-out}
+ 80%{transform:translate(0px,4px) rotate(0deg) scale(1)}
+}
+.quick button{animation:m-pop .4s .16s backwards}
+.quick button:nth-child(2){animation-delay:.21s}.quick button:nth-child(3){animation-delay:.26s}.quick button:nth-child(4){animation-delay:.31s}
+
+/* Photo: flips in, develops, then follows the pointer. */
+#d-photo{perspective:1100px}
+#d-photo[open]{animation:m-fade .2s}
+.polaroid{position:relative;transform:rotateX(0deg) rotateY(0deg) rotate(-2deg) scale(1)}
+#d-photo[open] .polaroid{animation:m-flip .75s backwards}
+@keyframes m-flip{
+ 0%{transform:rotateX(16deg) rotateY(-105deg) rotate(-12deg) scale(.7);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+ 60%{transform:rotateX(-4deg) rotateY(14deg) rotate(1deg) scale(1.03);animation-timing-function:ease-in-out}
+ 82%{transform:rotateX(1deg) rotateY(-4deg) rotate(-3deg) scale(1)}
+}
+#d-photo .polaroid canvas{touch-action:pinch-zoom}
+#d-photo[open] .polaroid canvas{animation:m-develop 1.6s .15s ease-out backwards}
+@keyframes m-develop{from{filter:brightness(1.55) saturate(.1) contrast(.55)}}
+.polaroid figure{position:relative}
+.polaroid figure::after{content:"";position:absolute;inset:14px 14px 50px;background:#fffaf0;opacity:0;pointer-events:none;animation:m-reveal 1.2s .3s ease-out backwards}
+@keyframes m-reveal{from{opacity:.9}}
+#d-photo[open] .close{animation:m-up .4s .3s backwards}
+.m-glare{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.m-glare b{position:absolute;inset:-60%;opacity:0;transition:opacity .25s;background:linear-gradient(115deg,#fff0 42%,#ffffff73 50%,#fff0 58%)}
+#d-photo[open] .m-glare b{animation:m-sweep .9s .5s ease-in-out}
+@keyframes m-sweep{from{opacity:1;transform:translateX(-60%)}to{opacity:1;transform:translateX(60%)}}
+
+/* Letter: the envelope drops, the flap opens, the paper slides out from behind it. */
+#d-letter[open]{animation:m-fade .2s}
+.envelope{animation:m-drop .7s backwards,m-nudge 3.4s 1.4s ease-in-out infinite}
+@keyframes m-drop{
+ 0%{transform:translateY(-70vh) rotate(-14deg);animation-timing-function:cubic-bezier(.5,0,.9,.6)}
+ 50%{transform:translateY(0) rotate(3deg);animation-timing-function:ease-out}
+ 68%{transform:translateY(-20px) rotate(-1.5deg);animation-timing-function:ease-in}
+ 86%{transform:translateY(0) rotate(.5deg)}
+}
+@keyframes m-nudge{0%,84%,100%{transform:rotate(0)}88%{transform:rotate(-1.6deg)}94%{transform:rotate(1.6deg)}}
+.envelope::after{transform:perspective(900px) rotateX(0deg);transform-origin:50% 0;transition:transform .35s ease-in-out}
+@media (hover:hover){.envelope:hover::after{transform:perspective(900px) rotateX(28deg)}}
+.paper{animation:m-slide .6s cubic-bezier(.2,.8,.3,1) backwards}
+@keyframes m-slide{from{transform:translateY(130px) scale(.94);clip-path:inset(0 0 85% 0)}to{clip-path:inset(0 0 0 0)}}
+
+/* ── HUD ── */
+#hud .top>*{animation:m-top .5s cubic-bezier(.2,1.4,.4,1) backwards}
+#hud .top>:nth-child(2){animation-delay:.08s}#hud .top>:nth-child(3){animation-delay:.16s}
+@keyframes m-top{from{opacity:0;transform:translateY(-34px)}}
+.talk .round{animation:m-pop .45s .2s backwards}.talk .love{animation-delay:.3s}
+#hud .round svg{transition:transform .16s cubic-bezier(.2,1.7,.4,1)}
+#hud .round:active svg{transform:scale(.8)}
+#status.on::before{animation:m-pop .6s}
+#act{animation:m-pop .45s backwards,m-pulse 2.4s .6s ease-in-out infinite}
+#act:active{translate:0 3px}
+@keyframes m-pulse{50%{scale:1.035}}
+#act::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--lamp);opacity:0;pointer-events:none;animation:m-halo 2.4s .6s ease-out infinite}
+@keyframes m-halo{0%{opacity:.8;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.14,1.5)}}
+#skip{animation:m-pop .5s backwards}
+#toast{transform:translate(-50%,-34px) scale(.86)}
+#toast.on{transform:translate(-50%,0) scale(1);transition:transform .5s cubic-bezier(.2,1.8,.4,1),opacity .18s}
+.tag q{animation:m-bubble .42s cubic-bezier(.2,1.7,.4,1) backwards;transform-origin:20% 100%}
+@keyframes m-bubble{from{opacity:0;transform:scale(.2) rotate(-10deg)}}
+.m-d{display:inline-block}
+
+/* Countdown: each number is a new <span>, so slam and ring restart by themselves. */
+#big span{position:relative;animation:m-slam .6s backwards}
+#big.words span{animation:m-words 1s cubic-bezier(.2,1.2,.4,1) backwards}
+@keyframes m-slam{
+ 0%{opacity:0;transform:scale(2.3) rotate(-7deg);animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+ 42%{opacity:1;transform:scale(.88) rotate(1deg);animation-timing-function:ease-out}
+ 70%{transform:scale(1.05) rotate(0deg)}
+}
+@keyframes m-words{from{opacity:0;transform:perspective(800px) translateY(50px) rotateX(-50deg)}}
+#big:not(.words) span::before{content:"";position:absolute;left:50%;top:50%;width:1em;height:1em;margin:-.5em;border-radius:50%;border:.03em solid var(--lamp);opacity:0;animation:m-ring .75s .24s cubic-bezier(.1,.7,.3,1)}
+@keyframes m-ring{from{opacity:.95;transform:scale(.35)}to{opacity:0;transform:scale(1.9)}}
+
+/* ── Leaving: only where the browser can delay display:none. Elsewhere things just close. ── */
+@supports (transition-behavior:allow-discrete){
+ dialog,dialog::backdrop{transition:opacity .22s,translate .22s ease-in,scale .22s ease-in,overlay .22s allow-discrete,display .22s allow-discrete}
+ dialog:not([open]){opacity:0;translate:0 36px;pointer-events:none}
+ dialog:not([open])::backdrop{opacity:0;pointer-events:none}
+ #d-photo:not([open]){translate:0 -20px;scale:.88}
+ #d-photo:not([open]) .close{visibility:hidden}
+ .envelope{transition:opacity .25s .3s,display .55s allow-discrete}
+ .envelope[hidden]{position:absolute;z-index:1;left:50%;top:50%;translate:-50% -50%;overflow:visible;opacity:0;pointer-events:none;animation:none}
+ .envelope[hidden]::after{transform:perspective(900px) rotateX(180deg)}
+ #lock{transition:opacity .4s,display .4s allow-discrete}
+ #lock[hidden]{opacity:0;pointer-events:none}
+ #lock[hidden] svg{scale:6;opacity:0}
+}
+}

@@ -104,3 +104,8 @@ dialog[open]{animation:rise .35s cubic-bezier(.2,.9,.3,1)}
 #lock input{font-size:18px;padding:13px 16px;border-radius:14px;border:0;background:var(--paper);color:var(--ink);text-align:center}
 #lock button{padding:13px;border-radius:14px;font-weight:600;font-size:17px;min-height:50px}
 #lock-msg{min-height:1.5em}#lock-wait{color:var(--lamp);font-weight:600;font-size:18px}
+#moves{position:relative;pointer-events:auto}
+#moves summary{list-style:none;cursor:pointer}#moves summary::-webkit-details-marker{display:none}
+#moves div{position:absolute;right:62px;bottom:-60px;display:grid;gap:4px;padding:6px;background:#11143aee;border-radius:14px}
+#moves div button{min-height:44px;padding:8px 18px;border-radius:9px;background:none;text-align:left;font-weight:600}
+#moves div button:hover{background:var(--dusk)}

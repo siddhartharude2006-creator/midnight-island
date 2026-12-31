@@ -5,6 +5,9 @@ import { makeSky } from './sky.js';
 import { makeSound } from './sound.js';
 import { connect } from './net.js';
 import { unlock } from './lock.js';
+import { makeAmbience } from './ambience.js';
+import { makeMoments } from './moments.js';
+import { initUiMotion } from './ui-motion.js';
 
 const C = await unlock(), $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -51,12 +54,13 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 900);
 const sound = makeSound(), world = buildWorld(scene, cards, lane), sky = makeSky(scene, world.glow, sound);
+const ambience = makeAmbience(scene, { glow: world.glow, calm }), fx = makeMoments(scene, { glow: world.glow, calm });
 const people = { one: makePerson(C.one, scene), two: makePerson(C.two, scene) };
 let portrait = false;
 function resize() {
   const w = innerWidth, h = innerHeight; portrait = w < h; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.fov = portrait ? 68 : 52; camera.updateProjectionMatrix();
-  const s = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); world.bulbU.scale.value = sky.u.scale.value = s;
+  const s = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); world.bulbU.scale.value = sky.u.scale.value = fx.u.scale.value = s; ambience.scaleUniforms.forEach(u => u.value = s);
 }
 addEventListener('resize', resize); resize();
 
@@ -75,7 +79,7 @@ const nt = textTexture([`${FULL.one} ♥`, FULL.two], { size: 130 }), nameSign =
 { const w = Math.min(17, 4.2 * nt.ratio); nameSign.scale.set(w, w / nt.ratio, 1); nameSign.position.set(0, 22.3, 3); collage.add(nameSign); }
 
 /* ── State ────────────────────────────────────────────── */
-let role = null, other = null, net = null, entered = 0, cine = null, finale = null, finaleDone = false, route = [], stuck = 0;
+let swoop = -9, role = null, other = null, net = null, entered = 0, cine = null, finale = null, finaleDone = false, route = [], stuck = 0;
 const me = { x: 0, z: 0, r: Math.PI, moving: false }, you = { x: 0, z: 0, r: 0, tx: 0, tz: 0, tr: 0, moving: false, here: false };
 const cam = { yaw: Math.PI, pitch: .3, p: new THREE.Vector3(), look: new THREE.Vector3(), touched: 0 };
 const done = new Set(), myWishes = [];
@@ -92,6 +96,7 @@ const speak = (r, s) => { const t = tags[r]; t.q.textContent = s; t.q.hidden = f
 const ht = textTexture('♥', { color: '#ff6f88', glow: '#ff3d63' }).tex;
 function hearts(r) {
   for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ht, transparent: true, depthWrite: false })); s.userData = { age: -i * .13, x: (Math.random() - .5) * 1.1, r }; s.scale.setScalar(.0001); scene.add(s); floats.push(s); }
+  const p = people[r].root.position; fx.burst(p.x, p.y + 1.8, p.z, 'heart', 12);
   sound.pop();
 }
 
@@ -104,6 +109,8 @@ const spots = [
   { id: 'clock', x: 0, z: 5.6, r: 2.6, text: 'Look at the clock', go: openClock },
 ];
 const places = [['photos', 'Photo lane', 0, 31.5], ['clock', 'Clock tower', 0, 5.6], ['letter', 'Letter pier', 54.6, 0], ['wish', 'Wish lanterns', -26.6, 0], ...(list.length > lane ? [['kiss', 'Kiss lane', 0, -13]] : []), ['heart', 'Sky heart', 0, -31.4]];
+fx.beacon(spots.map(s => s.id === 'photos' || s.id === 'kiss' ? { x: s.x, y: .05, z: s.z, size: .55, h: 1.1, color: s.id === 'kiss' ? '#ff6f88' : '#ff9468' } : { x: s.x, y: heightAt(s.x, s.z) + .05, z: s.z, size: 1.1, h: 3.4 }));
+const visited = s => fx.setBeacon(spots.indexOf(s), false);
 const marks = {};
 for (const [id, name, x, z] of places) {
   const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('em'); b.append(name, m); li.append(b); $('#places ul').append(li); marks[id] = m;
@@ -161,6 +168,17 @@ $('#d-say form').onsubmit = () => say($('#say').value);
 document.querySelectorAll('.quick button').forEach(b => b.onclick = () => { $('#d-say').close(); say(b.textContent); });
 $('#b-say').onclick = () => show('#d-say');
 $('#b-heart').onclick = () => { hearts(role); net.send({ t: 'heart' }); };
+// Moves: both people see them.
+function emote(r, k) {
+  people[r].emote(k); sound.pop();
+  const p = people[r].root.position;
+  if (k === 'dance') { fx.burst(p.x, p.y + 1.6, p.z, 'confetti'); fx.ripple(p.x, p.y, p.z, '#ff6f88'); }
+  if (k === 'spin') fx.burst(p.x, p.y + 1.1, p.z, 'petal');
+  if (k === 'wave') fx.burst(p.x, p.y + 1.9, p.z, 'sparkle', 14);
+  if (k === 'jump') setTimeout(() => fx.ripple(p.x, p.y, p.z), 760);
+  if (k === 'hug' && you.here && Math.hypot(me.x - you.x, me.z - you.z) < 2.2) { me.r = Math.atan2(you.x - me.x, you.z - me.z); people[r === role ? other : role].emote('hug'); hearts(role); hearts(other); fx.burst((me.x + you.x) / 2, p.y + 1.7, (me.z + you.z) / 2, 'heart', 26); fx.ripple((me.x + you.x) / 2, p.y, (me.z + you.z) / 2, '#ff6f88'); }
+}
+document.querySelectorAll('#moves [data-move]').forEach(b => b.onclick = () => { $('#moves').open = false; route = []; emote(role, b.dataset.move); net.send({ t: 'emote', k: b.dataset.move }); });
 $('#b-sound').onclick = e => { const m = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', m); e.currentTarget.setAttribute('aria-label', m ? 'Turn sound on' : 'Turn sound off'); sound.mute(m); };
 
 function openClock() {
@@ -202,10 +220,10 @@ function launch() {
 /* ── Midnight ─────────────────────────────────────────── */
 function startFinale() {
   if (finale) return; document.querySelectorAll('dialog[open]').forEach(d => d.close()); cine = null; route = [];
-  finale = { t: now(), shot: 0 }; collage.visible = true; sky.many(true); $('#hud').hidden = true; $('#skip').hidden = false; big(`Happy New Year ${YEAR}`, true); setTimeout(() => finale && big(''), 5200);
+  finale = { t: now(), shot: 0, party: .4 }; collage.visible = true; sky.many(true); ambience.setFinale(true); $('#hud').hidden = true; $('#skip').hidden = false; big(`Happy New Year ${YEAR}`, true); setTimeout(() => finale && big(''), 5200);
   me.x = role === 'one' ? -.55 : .55; me.z = 9.5; me.r = Math.PI; cam.yaw = Math.PI; for (let i = 0; i < 6; i++) sound.bell(i * 1.3);
 }
-function endFinale() { finale = null; big(''); collage.visible = false; sky.many(Date.now() > MIDNIGHT); $('#hud').hidden = false; $('#skip').hidden = true; }
+function endFinale() { finale = null; big(''); collage.visible = false; ambience.setFinale(false); sky.many(Date.now() > MIDNIGHT); $('#hud').hidden = false; $('#skip').hidden = true; }
 $('#skip').onclick = endFinale;
 const pad2 = n => String(n).padStart(2, '0');
 let lastTen = 0;
@@ -230,6 +248,7 @@ const handlers = {
   pos(m) { you.tx = num(m.x, -60, 60); you.tz = num(m.z, -60, 60); you.tr = num(m.r, -99, 99); you.moving = !!m.m; if (!you.placed) { you.placed = true; you.x = you.tx; you.z = you.tz; you.r = you.tr; } },
   hi(m) { if (Array.isArray(m.w)) m.w.slice(0, 6).forEach(gotWish); },
   heart() { hearts(other); },
+  emote(m) { if (['wave', 'jump', 'spin', 'dance', 'hug'].includes(m.k)) emote(other, m.k); },
   say(m) { if (typeof m.s === 'string') speak(other, m.s.slice(0, 80)); },
   wish(m) { const s = gotWish(m.s); if (s) toast(`${NAMES[other]} let go of a wish: “${s}”`, 5000); },
   draw() { if (!$('#d-heart').open && now() - invited > 15) { invited = now(); toast(`${NAMES[other]} is drawing a heart. Meet at Sky heart.`, 5000); } else if ($('#d-heart').open) openHint(); },
@@ -238,12 +257,12 @@ const handlers = {
 };
 const openHint = () => $('#h-hint').textContent = `${NAMES[other]} is drawing with you.`;
 function enter(r) {
-  role = r; other = r === 'one' ? 'two' : 'one'; entered = Date.now(); finaleDone = entered >= MIDNIGHT; sound.start();
+  role = r; other = r === 'one' ? 'two' : 'one'; swoop = T; entered = Date.now(); finaleDone = entered >= MIDNIGHT; sound.start();
   me.x = r === 'one' ? -.9 : .9; me.z = 33.6; you.x = you.tx = -me.x; you.z = you.tz = 33.6;
   const w = $('#welcome'); w.classList.add('gone'); setTimeout(() => w.hidden = true, 800); $('#hud').hidden = false; tags[role].e.hidden = false; sky.many(finaleDone); status();
   net = connect({
     room: C.room, role,
-    onOpen() { you.here = true; you.placed = false; status(); hello(); toast(`${NAMES[other]} is here`); sound.pop(); },
+    onOpen() { you.here = true; setTimeout(() => { fx.ripple(you.x, heightAt(you.x, you.z), you.z, '#ff6f88'); fx.burst(you.x, 1.4, you.z, 'petal', 34); }, 500); you.placed = false; status(); hello(); toast(`${NAMES[other]} is here`); sound.pop(); },
     onClose() { you.here = false; status(); toast(`${NAMES[other]} stepped away. Reconnecting…`); },
     onMessage(m) { if (Object.hasOwn(handlers, m.t)) handlers[m.t](m); },
     onTaken() { toast(`Someone is already here as ${NAMES[role]}. Close the other tab, or reload and choose ${NAMES[other]}.`, 9000); },
@@ -265,10 +284,10 @@ function stopStick() { stick.x = stick.y = 0; stick.id = null; knob.style.transf
 const moveStick = e => { if (e.pointerId !== stick.id) return; const b = el.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / 46, y = (e.clientY - b.top - b.height / 2) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } stick.x = x; stick.y = -y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 el.onpointerdown = e => { stick.id = e.pointerId; el.setPointerCapture(e.pointerId); moveStick(e); }; el.onpointermove = moveStick; el.onpointerup = el.onpointercancel = stopStick;
 const view = $('#view'); let drag = null;
-view.onpointerdown = e => { if ($('#places').open) $('#places').open = false; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); };
+view.onpointerdown = e => { $('#places').open = $('#moves').open = false; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; view.setPointerCapture(e.pointerId); };
 view.onpointermove = e => { if (drag?.id !== e.pointerId) return; cam.yaw -= (e.clientX - drag.x) * .006; cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * .004, -.12, .95); drag.x = e.clientX; drag.y = e.clientY; cam.touched = now(); };
 view.onpointerup = view.onpointercancel = () => drag = null;
-let spot = null; $('#act').onclick = () => spot?.go();
+let spot = null; $('#act').onclick = () => { if (!spot) return; visited(spot); fx.burst(me.x, heightAt(me.x, me.z) + 1.2, me.z, 'sparkle', 18); spot.go(); };
 
 /* ── Loop ─────────────────────────────────────────────── */
 const clock = new THREE.Clock(); let T = 0; function now() { return T; }
@@ -302,12 +321,20 @@ function frame() {
     P.root.position.set(me.x, heightAt(me.x, me.z) + .04, me.z); P.root.rotation.y = me.r; P.animate(dt, t, me.moving, side(me, you));
     Q.root.position.set(you.x, heightAt(you.x, you.z) + .04, you.z); Q.root.rotation.y = you.r; Q.animate(dt, t + 1.7, you.moving, side(you, me));
 
+    // Footsteps, the glow when they stand close, and a ribbon of hearts when they are apart.
+    for (const [o, r] of [[me, role], [you, other]]) if (o.moving && (r === role || you.here) && t > (o.foot || 0)) { o.foot = t + .27; const q = people[r].root.position; fx.step(q.x, q.y, q.z); }
+    if (you.here) {
+      const d = Math.hypot(me.x - you.x, me.z - you.z), my = P.root.position.y, yy = Q.root.position.y;
+      if (d < 2.6) fx.aura((me.x + you.x) / 2, (my + yy) / 2, (me.z + you.z) / 2, 1 - Math.max(0, d - 1.4) / 1.2);
+      fx.link(me.x, my, me.z, you.x, yy, you.z, d > 6 && !finale && !cine);
+    }
     if (cine && t > cine.until) { cine = null; }
     if (finale) {
       const a = t - finale.t; if (a > 46) endFinale();
       else {
         const s = calm ? 0 : Math.sin(a * .13) * .13, R = portrait ? 37 : 31; goal.set(Math.sin(s) * R, 3.6 + a * .05, Math.cos(s) * R); look.set(0, portrait ? 13.5 : 11.8, 0);
         collage.children.forEach((m, i) => { if (m === nameSign) { m.material.opacity = clamp((a - 8.5) / 2, 0, 1); return; } m.scale.setScalar(Math.max(.001, 1 - Math.pow(1 - clamp((a - 5.2 - i * .16) / .8, 0, 1), 3))); });
+        if (a > finale.party) { finale.party = a + 4.5; fx.burst(me.x, .4, me.z - 1, a % 9 < 4.5 ? 'confetti' : 'heart', a < 1 ? 160 : 60); }
         if (a > finale.shot) { finale.shot = a + (a < 8 || a > 34 ? .5 : .95); sky.burst({ x: (Math.random() - .5) * (portrait ? 42 : 72), y: 19 + Math.random() * 17, z: -22 - Math.random() * 26 }, Math.random() < .3 ? 'heart' : 'ball', undefined, 7 + Math.random() * 5); }
       }
     } else if (cine) { goal.copy(cine.at); look.copy(cine.look()); }
@@ -315,7 +342,8 @@ function frame() {
       const d = portrait ? 7.2 : 6.6, cp = Math.cos(cam.pitch), y = heightAt(me.x, me.z); goal.set(me.x - Math.sin(cam.yaw) * d * cp, y + 1.5 + Math.sin(cam.pitch) * d, me.z - Math.cos(cam.yaw) * d * cp);
       const r = Math.hypot(goal.x, goal.z); if (r < 3.4 && goal.y < 14) { goal.x *= 3.4 / (r || 1); goal.z *= 3.4 / (r || 1); } goal.y = Math.max(goal.y, .5); look.set(me.x, y + 1.75, me.z);
     }
-    const e = 1 - Math.exp(-raw * (finale || cine ? 1.9 : 9)); cam.p.lerp(goal, e); cam.look.lerp(look, e);
+    // Swoop down from the sky on the way in, then follow closely.
+    const since = t - swoop, follow = since < 3 && !calm ? 1.2 + (since / 3) ** 2 * 7.8 : 9, e = 1 - Math.exp(-raw * (finale || cine ? 1.9 : follow)); cam.p.lerp(goal, e); cam.look.lerp(look, e);
 
     world.signs[2].visible = !cine;
     let best = null, bd = 1e9; if (!finale && !cine) for (const s of spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && d < bd) { best = s; bd = d; } }
@@ -324,7 +352,13 @@ function frame() {
   camera.position.copy(cam.p); camera.lookAt(cam.look);
   for (const r of ['one', 'two']) { const g = tags[r], vis = entered && !finale && (r === role || you.here); g.e.hidden = !vis; if (!vis) continue; v.copy(people[r].root.position); v.y += 2.12; v.project(camera); g.e.hidden = v.z > 1 || Math.abs(v.x) > 1.2; g.e.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
   for (let i = floats.length; i--;) { const s = floats[i], d = s.userData; d.age += dt; const p = people[d.r].root.position; if (d.age > 2.2) { scene.remove(s); s.material.dispose(); floats.splice(i, 1); continue; } if (d.age > 0) { s.position.set(p.x + d.x + Math.sin(d.age * 4 + d.x * 9) * .12, p.y + 1.9 + d.age * 1.1, p.z); s.scale.setScalar(.75 * Math.min(1, d.age * 5)); s.material.opacity = 1 - Math.max(0, d.age - 1.2); } }
-  world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); renderer.render(scene, camera);
+  // Photos lift towards whoever is near.
+  if (entered) for (const p of world.photos) {
+    const d = Math.hypot(me.x - p.x, me.z - p.z), want = d < 3 ? 1 - Math.max(0, d - 1) / 2 : 0; if (!want && p.lift < .002) continue;
+    p.lift += (want - p.lift) * Math.min(1, dt * 7); const l = p.lift, bob = calm ? 0 : Math.sin(t * 2.3 + p.x) * .035 * l;
+    p.mesh.position.set(p.home.x + p.nx * .34 * l, p.home.y + .1 * l + bob, p.home.z + p.nz * .34 * l); p.mesh.scale.setScalar(1 + .13 * l); p.mesh.rotation.z = calm ? 0 : Math.sin(t * 1.7 + p.z) * .022 * l;
+  }
+  world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); ambience.update(t, dt, entered ? me : { x: 0, z: 99 }); fx.update(t, dt); renderer.render(scene, camera);
 }
-tick(); renderer.setAnimationLoop(frame);
-if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame };
+tick(); initUiMotion({ calm }); renderer.setAnimationLoop(frame);
+if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx };

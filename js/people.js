@@ -40,9 +40,12 @@ export function makePerson(look, scene) {
   }
   scene.add(root);
 
-  let phase = 0, pace = 0, reach = 0;
+  let phase = 0, pace = 0, reach = 0, move = null, age = 0;
+  const LONG = { wave: 2.2, jump: .9, spin: 1.3, dance: 6, hug: 3.2 };
   return {
     root,
+    emote(k) { if (Object.hasOwn(LONG, k)) { move = k; age = 0; } },
+    get busy() { return move; },
     // hold: -1/1 = reach toward the partner on that side, 0 = no
     animate(dt, t, moving, hold) {
       pace += ((moving ? 1 : 0) - pace) * Math.min(1, dt * 10); phase += dt * 10.5 * pace;
@@ -51,7 +54,15 @@ export function makePerson(look, scene) {
       legs[0].rotation.x = s; legs[1].rotation.x = -s;
       arms.forEach((a, i) => { const side = i ? 1 : -1, r = hold === side ? reach : 0; a.rotation.x = (i ? s : -s) * .8 * (1 - r); a.rotation.z = side * (.16 + r * .55); });
       body.position.y = Math.abs(Math.cos(phase)) * .06 * pace + Math.sin(t * 2.2) * .008;
-      head.rotation.z = Math.sin(t * 1.1) * .03; body.rotation.x = pace * .06;
+      head.rotation.z = Math.sin(t * 1.1) * .03; body.rotation.x = pace * .06; body.rotation.y = 0; body.rotation.z = 0; body.scale.set(1, 1, 1);
+      if (!move) return;
+      age += dt; const q = age / LONG[move], ease = Math.sin(Math.min(1, q) * Math.PI), hold2 = Math.min(1, age * 6, (LONG[move] - age) * 6);
+      if (q >= 1) { move = null; return; }
+      if (move === 'wave') { arms[1].rotation.z = (2.5 + Math.sin(age * 13) * .35) * hold2 + .16 * (1 - hold2); head.rotation.z = .12 * hold2; }
+      if (move === 'jump') { const s2 = q < .15 ? q / .15 : q > .85 ? (1 - q) / .15 : 0; body.position.y += Math.max(0, Math.sin((q - .12) / .76 * Math.PI)) * .95 * (q > .12 && q < .88 ? 1 : 0); body.scale.set(1 + s2 * .1, 1 - s2 * .16, 1 + s2 * .1); arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.16 + ease * 2.3); }); }
+      if (move === 'spin') { body.rotation.y = (1 - Math.pow(1 - q, 3)) * Math.PI * 4; body.position.y += ease * .22; arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.16 + ease * 1.3); }); }
+      if (move === 'dance') { const b = age * 6.04; body.position.y += Math.abs(Math.sin(b)) * .13 * hold2; body.rotation.y = Math.sin(b / 2) * .55 * hold2; body.rotation.z = Math.sin(b) * .11 * hold2; head.rotation.z = -Math.sin(b) * .2 * hold2; arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (.16 + (1.5 + Math.sin(b + i * Math.PI) * .9) * hold2); }); legs.forEach((l, i) => { l.rotation.x = Math.sin(b + i * Math.PI) * .45 * hold2; }); }
+      if (move === 'hug') { arms.forEach((a, i) => { a.rotation.x = -1.45 * hold2; a.rotation.z = (i ? -1 : 1) * .32 * hold2; }); body.rotation.x = .1 * hold2; body.rotation.z = Math.sin(age * 3) * .05 * hold2; head.rotation.z = .2 * hold2; }
     },
   };
 }

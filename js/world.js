@@ -205,7 +205,7 @@ export function buildWorld(scene, photoCanvases, lane) {
     m.position.set(x, 1.95, z); m.rotation.y = ry; scene.add(m);
     kit.at(x, 0, z, ry).add(box(2.1, 2.54, .08), '#f4ead6', [0, 1.95, -.06]).add(box(.1, 3.3, .1), '#7a4a33', [-1.16, 1.65, -.06]).add(box(.1, 3.3, .1), '#7a4a33', [1.16, 1.65, -.06]).add(box(2.6, .1, .12), '#7a4a33', [0, 3.3, -.06]);
     block(x, z, .9);
-    return { tex, x: x - side * 1.7, z: z + .9 };
+    return { tex, mesh: m, home: m.position.clone(), nx: Math.sin(ry), nz: Math.cos(ry), lift: 0, x: x - side * 1.7, z: z + .9 };
   });
 
   if (photoCanvases.length > lane) { const s = label('Kiss lane', 1); s.position.set(0, 4.6, -14); scene.add(s); }
