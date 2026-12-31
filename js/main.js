@@ -223,9 +223,10 @@ function launch() {
 function startFinale() {
   if (finale) return; document.querySelectorAll('dialog[open]').forEach(d => d.close()); cine = null; route = [];
   finale = { t: now(), shot: 0, party: .4 }; collage.visible = true; sky.many(true); ambience.setFinale(true); $('#hud').hidden = true; $('#skip').hidden = false; big(`Happy New Year ${YEAR}`, true); setTimeout(() => finale && big(''), 5200);
-  me.x = role === 'one' ? -.55 : .55; me.z = 9.5; me.r = Math.PI; cam.yaw = Math.PI; for (let i = 0; i < 6; i++) sound.bell(i * 1.3);
+  me.x = role === 'one' ? -.55 : .55; me.z = 9.5; me.r = Math.PI; cam.yaw = Math.PI; for (let i = 0; i < (sound.song('midnight', 1.2) ? 1 : 6); i++) sound.bell(i * 1.3);
+  const spoken = finale; setTimeout(() => { if (finale === spoken) sound.voice(); }, 6500);
 }
-function endFinale() { finale = null; big(''); collage.visible = false; ambience.setFinale(false); sky.many(Date.now() > MIDNIGHT); $('#hud').hidden = false; $('#skip').hidden = true; }
+function endFinale() { finale = null; sound.hush(); big(''); collage.visible = false; ambience.setFinale(false); sky.many(Date.now() > MIDNIGHT); $('#hud').hidden = false; $('#skip').hidden = true; }
 $('#skip').onclick = endFinale;
 const pad2 = n => String(n).padStart(2, '0');
 let lastTen = 0;
@@ -260,6 +261,10 @@ const handlers = {
 const openHint = () => $('#h-hint').textContent = `${NAMES[other]} is drawing with you.`;
 function enter(r) {
   role = r; other = r === 'one' ? 'two' : 'one'; swoop = T; entered = Date.now(); finaleDone = entered >= MIDNIGHT; sound.start();
+  const S = C.sounds || {}, mine = { walking: S.walking, midnight: S.midnight, voice: r === 'one' ? S.voiceToOne : S.voiceToTwo }, names = Object.keys(mine).filter(k => mine[k]);
+  sound.prepare(names); sound.onEnd('midnight', () => sound.song('walking', 3) || sound.song(''));
+  // Midnight first when it is close; otherwise the walking song.
+  (async () => { if (MIDNIGHT - Date.now() < 9e5) names.reverse(); for (const k of names) for (let i = 0; i < 4; i++) try { sound.load(k, C.loadSound ? await C.loadSound(mine[k]) : mine[k]); if (k === 'walking' && !finale) sound.song('walking', 4); break; } catch { await new Promise(ok => setTimeout(ok, 3000)); } })();
   me.x = r === 'one' ? -.9 : .9; me.z = 33.6; you.x = you.tx = -me.x; you.z = you.tz = 33.6;
   const w = $('#welcome'); w.classList.add('gone'); setTimeout(() => w.hidden = true, 800); $('#hud').hidden = false; tags[role].e.hidden = false; sky.many(finaleDone); status();
   net = connect({
@@ -367,4 +372,4 @@ function frame() {
   world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); ambience.update(t, dt, entered ? me : { x: 0, z: 99 }); fx.update(t, dt); renderer.render(scene, camera);
 }
 tick(); initUiMotion({ calm }); renderer.setAnimationLoop(frame);
-if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx, backs };
+if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx, backs, sound };

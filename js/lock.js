@@ -36,7 +36,7 @@ export async function unlock() {
   }
   form.hidden = true;
   const { couple, files } = JSON.parse(new TextDecoder().decode(text));
-  const load = path => get(files[path]).then(d => open(key, d)).then(b => URL.createObjectURL(new Blob([b], { type: path.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg' })));
+  const load = path => get(files[path]).then(d => open(key, d)).then(b => URL.createObjectURL(new Blob([b], { type: { mp4: 'video/mp4', m4a: 'audio/mp4', mp3: 'audio/mpeg' }[path.split('.').pop()] || 'image/jpeg' })));
   const retry = async path => { for (let i = 0; ; i++) try { return await load(path); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 800 * (i + 1))); } };
 
   const all = [couple.photos, couple.kissPhotos, couple.skyPhotos].flatMap(x => x || []), jobs = [];
@@ -47,6 +47,7 @@ export async function unlock() {
   const show = () => { wait.textContent = `Lighting the island… ${Math.round(n / total * 100)}%`; }; show();
   await Promise.all(Array.from({ length: 5 }, async () => { while (jobs.length) { await jobs.shift()(); n++; show(); } }));
   // Videos arrive in the background, or at once when tapped.
+  const heard = {}; couple.loadSound = path => heard[path] ??= retry(path).catch(e => { delete heard[path]; throw e; });
   const vids = all.filter(p => p.video).map(p => { const path = p.video; let got; p.load = () => got ??= retry(path).catch(e => { got = null; throw e; }); return p; });
   (async () => { for (const p of vids) try { await p.load(); } catch { } })();
   setTimeout(() => { box.hidden = true; document.body.classList.remove('locked'); }, 400);
