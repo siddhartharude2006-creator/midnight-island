@@ -102,7 +102,7 @@ function hearts(r) {
 
 /* ── Places ───────────────────────────────────────────── */
 const spots = [
-  ...world.photos.map((p, i) => ({ id: i < lane ? 'photos' : 'kiss', x: p.x, z: p.z, r: 1.7, text: list[i].video ? 'Play this memory' : 'Look at this photo', go: () => openPhoto(i) })),
+  ...world.photos.map((p, i) => ({ id: i < lane ? 'photos' : 'kiss', x: p.x, z: p.z, px: p.px, pz: p.pz, r: 1.7, text: list[i].video ? 'Play this memory' : 'Look at this photo', go: () => openPhoto(i) })),
   { id: 'letter', x: 54.6, z: 0, r: 2.2, text: 'Open your letter', go: openLetter },
   { id: 'wish', x: -26.6, z: 0, r: 3, text: 'Light a wish lantern', go: () => show('#d-wish') },
   { id: 'heart', x: 0, z: -31.4, r: 2.6, text: 'Draw a heart in the sky', go: openHeart },
@@ -110,7 +110,9 @@ const spots = [
 ];
 const places = [['photos', 'Photo lane', 0, 31.5], ['clock', 'Clock tower', 0, 5.6], ['letter', 'Letter pier', 54.6, 0], ['wish', 'Wish lanterns', -26.6, 0], ...(list.length > lane ? [['kiss', 'Kiss lane', 0, -13]] : []), ['heart', 'Sky heart', 0, -31.4]];
 fx.beacon(spots.map(s => s.id === 'photos' || s.id === 'kiss' ? { x: s.x, y: .05, z: s.z, size: .55, h: 1.1, color: s.id === 'kiss' ? '#ff6f88' : '#ff9468' } : { x: s.x, y: heightAt(s.x, s.z) + .05, z: s.z, size: 1.1, h: 3.4 }));
-const visited = s => fx.setBeacon(spots.indexOf(s), false);
+// Every poster also opens from behind.
+const backs = world.photos.map((p, i) => ({ ...spots[i], x: p.bx, z: p.bz, r: 2, front: spots[i] })), reach = [...spots, ...backs];
+const visited = s => fx.setBeacon(spots.indexOf(s.front || s), false);
 const marks = {};
 for (const [id, name, x, z] of places) {
   const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('em'); b.append(name, m); li.append(b); $('#places ul').append(li); marks[id] = m;
@@ -346,19 +348,23 @@ function frame() {
     const since = t - swoop, follow = since < 3 && !calm ? 1.2 + (since / 3) ** 2 * 7.8 : 9, e = 1 - Math.exp(-raw * (finale || cine ? 1.9 : follow)); cam.p.lerp(goal, e); cam.look.lerp(look, e);
 
     world.signs[2].visible = !cine;
-    let best = null, bd = 1e9; if (!finale && !cine) for (const s of spots) { const d = Math.hypot(me.x - s.x, me.z - s.z); if (d < s.r && d < bd) { best = s; bd = d; } }
+    let best = null, bd = 1e9; if (!finale && !cine) for (const s of reach) {
+      const d = Math.hypot(me.x - s.x, me.z - s.z); if (d >= s.r) continue;
+      // Between two posters, choose the one being looked at.
+      const w = d + (s.px !== undefined && (s.px - me.x) * Math.sin(cam.yaw) + (s.pz - me.z) * Math.cos(cam.yaw) < 0 ? 3 : 0); if (w < bd) { best = s; bd = w; }
+    }
     if (best !== spot) { spot = best; $('#act').hidden = !spot; if (spot) $('#act').textContent = spot.text; }
   }
   camera.position.copy(cam.p); camera.lookAt(cam.look);
   for (const r of ['one', 'two']) { const g = tags[r], vis = entered && !finale && (r === role || you.here); g.e.hidden = !vis; if (!vis) continue; v.copy(people[r].root.position); v.y += 2.12; v.project(camera); g.e.hidden = v.z > 1 || Math.abs(v.x) > 1.2; g.e.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
   for (let i = floats.length; i--;) { const s = floats[i], d = s.userData; d.age += dt; const p = people[d.r].root.position; if (d.age > 2.2) { scene.remove(s); s.material.dispose(); floats.splice(i, 1); continue; } if (d.age > 0) { s.position.set(p.x + d.x + Math.sin(d.age * 4 + d.x * 9) * .12, p.y + 1.9 + d.age * 1.1, p.z); s.scale.setScalar(.75 * Math.min(1, d.age * 5)); s.material.opacity = 1 - Math.max(0, d.age - 1.2); } }
   // Photos lift towards whoever is near.
-  if (entered) for (const p of world.photos) {
-    const d = Math.hypot(me.x - p.x, me.z - p.z), want = d < 3 ? 1 - Math.max(0, d - 1) / 2 : 0; if (!want && p.lift < .002) continue;
-    p.lift += (want - p.lift) * Math.min(1, dt * 7); const l = p.lift, bob = calm ? 0 : Math.sin(t * 2.3 + p.x) * .035 * l;
-    p.mesh.position.set(p.home.x + p.nx * .34 * l, p.home.y + .1 * l + bob, p.home.z + p.nz * .34 * l); p.mesh.scale.setScalar(1 + .13 * l); p.mesh.rotation.z = calm ? 0 : Math.sin(t * 1.7 + p.z) * .022 * l;
+  if (entered) for (const p of world.photos) for (const f of p.faces) {
+    const dx = me.x - p.px, dz = me.z - p.pz, d = Math.hypot(dx, dz), want = d < 3.4 && dx * f.nx + dz * f.nz > 0 ? 1 - Math.max(0, d - 1.8) / 1.6 : 0; if (!want && f.lift < .002) continue;
+    f.lift += (want - f.lift) * Math.min(1, dt * 7); const l = f.lift, bob = calm ? 0 : Math.sin(t * 2.3 + p.px) * .035 * l;
+    f.mesh.position.set(f.home.x + f.nx * .34 * l, f.home.y + .1 * l + bob, f.home.z + f.nz * .34 * l); f.mesh.scale.setScalar(1 + .13 * l); f.mesh.rotation.z = calm ? 0 : Math.sin(t * 1.7 + p.pz) * .022 * l;
   }
   world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); ambience.update(t, dt, entered ? me : { x: 0, z: 99 }); fx.update(t, dt); renderer.render(scene, camera);
 }
 tick(); initUiMotion({ calm }); renderer.setAnimationLoop(frame);
-if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx };
+if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx, backs };
