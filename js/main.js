@@ -8,6 +8,8 @@ import { unlock } from './lock.js';
 import { makeAmbience } from './ambience.js';
 import { makeMoments } from './moments.js';
 import { initUiMotion } from './ui-motion.js';
+import { chooseTier, makeLook } from './look.js';
+import { nightEnvironment } from './real.js';
 
 const C = await unlock(), $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -50,17 +52,22 @@ const cards = await Promise.all(list.map(async (p, i) => polaroid(await loadImg(
 const extras = await Promise.all((C.skyPhotos || []).slice(0, 8).map(async (p, i) => polaroid(await loadImg(p.file), p.caption, i)));
 
 /* ── Scene ────────────────────────────────────────────── */
+const tier = chooseTier();
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .1, 900);
-const sound = makeSound(), world = buildWorld(scene, cards, lane), sky = makeSky(scene, world.glow, sound);
+const sound = makeSound(), world = buildWorld(scene, cards, lane, tier), sky = makeSky(scene, world.glow, sound);
 const ambience = makeAmbience(scene, { glow: world.glow, calm }), fx = makeMoments(scene, { glow: world.glow, calm });
-const people = { one: makePerson(C.one, scene), two: makePerson(C.two, scene) };
+const people = { one: makePerson(C.one, scene, tier), two: makePerson(C.two, scene, tier) };
 let portrait = false;
+scene.environment = nightEnvironment(renderer);
+$('#view').addEventListener('webglcontextrestored', () => setTimeout(() => { scene.environment = nightEnvironment(renderer); }, 0));
+// Drops to a lighter level by itself when a phone cannot keep up.
+const look3 = makeLook(renderer, scene, camera, { tier, onTier(t) { world.setTier?.(t); people.one.setTier?.(t); people.two.setTier?.(t); resize(); } });
 function resize() {
-  const w = innerWidth, h = innerHeight; portrait = w < h; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight; portrait = w < h; renderer.setPixelRatio(Math.min(devicePixelRatio, look3.tier.dpr)); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.fov = portrait ? 68 : 52; camera.updateProjectionMatrix();
-  const s = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); world.bulbU.scale.value = sky.u.scale.value = fx.u.scale.value = s; ambience.scaleUniforms.forEach(u => u.value = s);
+  const s = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360)); world.bulbU.scale.value = sky.u.scale.value = fx.u.scale.value = s; ambience.scaleUniforms.forEach(u => u.value = s); world.setPixels?.(renderer.getPixelRatio()); look3.resize(w, h);
 }
 addEventListener('resize', resize); resize();
 
@@ -369,7 +376,7 @@ function frame() {
     f.lift += (want - f.lift) * Math.min(1, dt * 7); const l = f.lift, bob = calm ? 0 : Math.sin(t * 2.3 + p.px) * .035 * l;
     f.mesh.position.set(f.home.x + f.nx * .34 * l, f.home.y + .1 * l + bob, f.home.z + f.nz * .34 * l); f.mesh.scale.setScalar(1 + .13 * l); f.mesh.rotation.z = calm ? 0 : Math.sin(t * 1.7 + p.pz) * .022 * l;
   }
-  world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); ambience.update(t, dt, entered ? me : { x: 0, z: 99 }); fx.update(t, dt); renderer.render(scene, camera);
+  world.update(t, entered ? me : { x: 0, z: 14 }); sky.update(t, dt); ambience.update(t, dt, entered ? me : { x: 0, z: 99 }); fx.update(t, dt); look3.render(raw);
 }
 tick(); initUiMotion({ calm }); renderer.setAnimationLoop(frame);
-if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx, backs, sound };
+if (params.has('debug')) window.island = { me, you, walkTo, cam, spots, renderer, startFinale, frame, fx, backs, sound, scene, camera, look: look3, people };

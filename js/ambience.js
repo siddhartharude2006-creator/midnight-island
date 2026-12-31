@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Living details for the island. Seven draw calls; nearly all motion happens in the shaders.
+// Living details for the island. Six draw calls; nearly all motion happens in the shaders.
 const TAU = Math.PI * 2, SEA = -.72;
 let seed = 41;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -20,7 +20,7 @@ const BOATS = [[70, 15, 1.9], [21, -66, .35], [-60, -25, -1.1]]; // x, z, headin
 const KITE_STALL = [13.5, 3, -12.5];
 
 export function makeAmbience(scene, { glow, calm = false } = {}) {
-  const time = { value: 0 }, scale = { value: 1 }, flicker = { value: calm ? 0 : 1 }, boost = { value: 0 }, focusU = { value: new THREE.Vector2(0, 99) };
+  const time = { value: 0 }, scale = { value: 1 }, flicker = { value: calm ? 0 : 1 }, focusU = { value: new THREE.Vector2(0, 99) };
 
   const geometry = attrs => {
     const g = new THREE.BufferGeometry();
@@ -31,6 +31,7 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
     const o = new Type(geo, new THREE.ShaderMaterial(opts));
     o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o;
   };
+  const haze = { value: scene.fog?.color || new THREE.Color('#0d1530') };
   const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 
   /* ── Boats and diyas: solid parts ───────────────────── */
@@ -64,35 +65,36 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
   BOATS.forEach(([x, z, yaw], i) => {
     const a = [x, SEA, z, i * 2.1 + .4], m = [.13, .035, 1.6], o = { yaw };
     const wide = u => .95 * Math.pow(Math.max(0, 1 - u * u), .55) + .02, top = u => .5 + .6 * u ** 4, keel = u => -.3 + .75 * u ** 4;
-    part(sheet(12, 5, (u, v) => { u = u * 2 - 1; const q = v * Math.PI; return [u * 3.1, top(u) - Math.sin(q) * (top(u) - keel(u)), Math.cos(q) * wide(u)]; }), ['#8a4a2c', '#2b7f88', '#9c3348'][i], a, m, { ...o, own: .1 });
-    part(sheet(10, 1, (u, v) => { u = (u * 2 - 1) * .92; return [u * 3.1, .2 + .5 * u ** 4, (.5 - v) * 1.8 * wide(u)]; }), '#c48a55', a, m, { ...o, own: .4 });
-    part(sheet(2, 6, (u, v) => { v = v * 2 - 1; return [(u - .5) * 2.7, 2 - v * v * .42, -v * .92]; }), ['#d8324c', '#e79a3c', '#2b8f98'][i], a, m, { ...o, own: .42 });
-    for (const px of [-1.2, 1.2]) for (const pz of [-.78, .78]) part(box(.07, 1.35, .07), '#e9c792', a, m, { ...o, at: [px, 1.05, pz], own: .3 });
-    part(box(1.7, .28, 1), '#d8324c', a, m, { ...o, at: [0, .38, 0], own: .35 });
+    part(sheet(12, 5, (u, v) => { u = u * 2 - 1; const q = v * Math.PI; return [u * 3.1, top(u) - Math.sin(q) * (top(u) - keel(u)), Math.cos(q) * wide(u)]; }), ['#5e3a26', '#2f565a', '#6b2f36'][i], a, m, { ...o, own: .1 });
+    part(sheet(10, 1, (u, v) => { u = (u * 2 - 1) * .92; return [u * 3.1, .2 + .5 * u ** 4, (.5 - v) * 1.8 * wide(u)]; }), '#8a6644', a, m, { ...o, own: .4 });
+    part(sheet(2, 6, (u, v) => { v = v * 2 - 1; return [(u - .5) * 2.7, 2 - v * v * .42, -v * .92]; }), ['#93303a', '#a8743a', '#33666a'][i], a, m, { ...o, own: .42 });
+    for (const px of [-1.2, 1.2]) for (const pz of [-.78, .78]) part(box(.07, 1.35, .07), '#a58a64', a, m, { ...o, at: [px, 1.05, pz], own: .3 });
+    part(box(1.7, .28, 1), '#86303a', a, m, { ...o, at: [0, .38, 0], own: .35 });
     for (const px of [-1.5, 1.5]) {
-      part(new THREE.SphereGeometry(.16, 7, 5), '#ffd99a', a, m, { ...o, at: [px, 1.5, 0], own: 1 });
-      lamp([px * Math.cos(yaw), 1.5, -px * Math.sin(yaw)], '#ff9a38', a, m, 5.5);
+      part(new THREE.SphereGeometry(.13, 8, 6), '#ffce86', a, m, { ...o, at: [px, 1.5, 0], own: 1 });
+      lamp([px * Math.cos(yaw), 1.5, -px * Math.sin(yaw)], '#ff8a30', a, m, 4.2);
     }
     shine(a, 13, 1.9, 0);
   });
 
   const diya = (x, y, z, floating) => {
     const a = [x, y, z, rnd() * TAU], m = floating ? [.035, .07, .25] : [0, 0, 0];
-    part(new THREE.LatheGeometry([[.001, -.03], [.12, -.02], [.23, .09], [.19, .09], [.001, .05]].map(p => new THREE.Vector2(...p)), 9), floating ? '#c8623a' : '#b8502f', a, m, { own: .22 });
-    part(new THREE.SphereGeometry(.05, 6, 6).scale(1, 2.1, 1), '#fff0b0', a, m, { at: [0, .19, 0], own: 1, flame: .21 });
-    lamp([0, .2, 0], '#ff9a3c', a, m, 1.15);
+    part(new THREE.LatheGeometry([[.001, -.03], [.12, -.02], [.23, .09], [.19, .09], [.001, .05]].map(p => new THREE.Vector2(...p)), 9), floating ? '#8d4a2f' : '#7f4028', a, m, { own: .22 });
+    // A drop-shaped flame: bright low down, thinning to an orange tip.
+    part(new THREE.LatheGeometry([[.001, -.10], [.026, -.082], [.040, -.045], [.036, 0], [.019, .06], [.001, .125]].map(p => new THREE.Vector2(...p)), 8), '#ffe3a0', a, m, { at: [0, .17, 0], own: 1, flame: .24 });
+    lamp([0, .17, 0], '#ff8a30', a, m, .95);
     shine([x, floating ? SEA : .01, z, a[3]], floating ? 1.7 : .62, floating ? .3 : .62, floating ? 0 : 1);
   };
   for (let i = 0; i < 14; i++) diya(46.5 + i * .95 + range(-.3, .3), SEA + .03, (i % 2 ? 1 : -1) * range(3, 6.6), true);
   for (let i = 0; i < 8; i++) { const q = (Math.floor(i / 2) * 90 + (i % 2 ? 55 : 35)) / 360 * TAU; diya(Math.sin(q) * 11.1, .08, Math.cos(q) * 11.1, false); }
 
   add(THREE.Mesh, geometry({ position: [B.p, 3], normal: [B.n, 3], tint: [B.c, 3], a: [B.a, 4], m: [B.m, 3], e: [B.e, 2] }), {
-    uniforms: { t: time, fl: flicker }, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 tint,m;attribute vec4 a;attribute vec2 e;uniform float t,fl;varying vec3 c;${BOB}
-      void main(){vec3 p=position;p.x+=e.y*fl*sin(t*6.+a.w*4.);p.z+=e.y*fl*sin(t*7.7+a.w);
+    uniforms: { t: time, fl: flicker, haze }, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 tint,m;attribute vec4 a;attribute vec2 e;uniform float t,fl;uniform vec3 haze;varying vec3 c;${BOB}
+      void main(){vec3 p=position;p.x+=e.y*fl*(sin(t*6.+a.w*4.)+.5*sin(t*13.7+a.w));p.z+=e.y*fl*sin(t*7.7+a.w);p.y+=e.y*fl*.35*sin(t*10.3+a.w*2.);
       vec4 v=viewMatrix*vec4(bob(p,a,m,t),1.);gl_Position=projectionMatrix*v;
-      vec3 k=vec3(.20,.24,.42)*(.65+.35*normal.y)+vec3(.30,.32,.42)*max(0.,dot(normal,vec3(.38,.80,.47)));
-      c=mix(tint*(k+vec3(1.,.72,.42)*e.x),vec3(.020,.037,.212),clamp((-v.z-55.)/135.,0.,1.)*.75*(1.-e.x));}`,
+      vec3 k=vec3(.10,.12,.18)*(.65+.35*normal.y)+vec3(.24,.27,.34)*max(0.,dot(normal,vec3(-.35,.35,-.87)));
+      c=mix(tint*(k+vec3(1.,.64,.32)*e.x*(1.-fl*.14*flick(t,a.w))),haze,clamp((-v.z-55.)/135.,0.,1.)*.75*(1.-e.x));}`,
     fragmentShader: 'varying vec3 c;void main(){gl_FragColor=vec4(c,1.);' + OUT,
   });
 
@@ -112,32 +114,32 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
       float x=q.x+.22*sin(q.y*k.x*1.3+k.y);
       float band=.45+.55*sin(q.y*k.x*2.+sin(q.x*2.5+k.y)*1.2-k.y);
       float f=clamp(1.-x*x,0.,1.)*smoothstep(0.,.1,q.y)*(1.-q.y)*(1.-q.y)*max(0.,band)*(1.-smoothstep(.7,1.,abs(q.x)));
-      gl_FragColor=vec4(1.,.40,.09,min(1.,mix(f,r*r*.3,k.z)*k.w));${OUT}`,
+      gl_FragColor=vec4(1.,.42,.12,min(1.,mix(f*.62,r*r*.22,k.z)*k.w));${OUT}`,
   });
 
   /* ── Lamps, fireflies and steam: one cloud of points ── */
   const grass = (x, z) => Math.abs(z) > 5 && !(Math.abs(x) < 8.5 && z > 6) && !(Math.abs(x) < 6 && z < 0) && Math.hypot(x, z) > 15 && Math.hypot(x + 26, z) > 9 && Math.hypot(Math.abs(x) - 13.5, Math.abs(z) - 12.5) > 3.6;
-  for (let n = 0, i = 0; n < 130 && i < 3000; i++) {
+  for (let n = 0, i = 0; n < 90 && i < 3000; i++) {
     const q = rnd() * TAU, r = Math.sqrt(range(.17, 1)) * 34, x = Math.cos(q) * r, z = Math.sin(q) * r;
     if (!grass(x, z)) continue;
-    lamp([0, 0, 0], pick(['#dcff72', '#ffe27a', '#b8ff8a']), [x, range(.45, 1.7), z, rnd() * TAU], [range(.5, 1.1), range(.25, .5), range(.7, 1.5)], range(.5, .8), 1); n++;
+    lamp([0, 0, 0], pick(['#c3d65a', '#d8c65c', '#a9cf62']), [x, range(.45, 1.7), z, rnd() * TAU], [range(.5, 1.1), range(.25, .5), range(.7, 1.5)], range(.3, .5), 1); n++;
   }
   // The chai counter faces the clock; steam slips out in front of the awning.
-  for (let i = 0; i < 24; i++) { const w = i % 3 - 1; lamp([.734, 0, -.679], '#aab4d8', [-12.72 + w * .62, 1.2, 11.78 + w * .67, i / 24 + range(0, .03)], [range(.09, .13), range(.1, .25), rnd() * TAU], range(1, 1.5), 2); }
+  for (let i = 0; i < 24; i++) { const w = i % 3 - 1; lamp([.734, 0, -.679], '#a9adb8', [-12.72 + w * .62, 1.2, 11.78 + w * .67, i / 24 + range(0, .03)], [range(.09, .13), range(.1, .25), rnd() * TAU], range(1, 1.5), 2); }
 
   add(THREE.Points, geometry({ position: [L.p, 3], tint: [L.c, 3], a: [L.a, 4], m: [L.m, 3], k: [L.k, 2] }), {
     ...light, uniforms: { t: time, scale, map: { value: glow }, fl: flicker, me: focusU },
     vertexShader: `attribute vec3 tint,m;attribute vec4 a;attribute vec2 k;uniform float t,scale,fl;uniform vec2 me;varying vec4 c;${BOB}
       void main(){vec3 p;float s=k.x,f=1.,cap=.12;
-      if(k.y<.5){p=bob(position,a,m,t);f=.9*(1.-fl*.3*flick(t,a.w));}
+      if(k.y<.5){p=bob(position,a,m,t);f=.62*(1.-fl*.3*flick(t,a.w));}
       else if(k.y<1.5){
         p=a.xyz+vec3(sin(t*m.y+a.w)+.4*sin(t*m.y*2.3+a.w*3.),.45*sin(t*m.y*1.7+a.w*2.),cos(t*m.y*.8+a.w*1.3))*vec3(m.x,1.,m.x);
         vec2 d=p.xz-me;float l=length(d);p.xz+=d/max(.1,l)*max(0.,2.-l)*.6;
-        f=.06+.94*smoothstep(.05,.85,sin(t*m.z+a.w*4.));cap=.05;}
+        f=.82*smoothstep(.25,.95,sin(t*m.z+a.w*4.));cap=.05;}
       else{
         float q=fract(t*m.x+a.w);p=a.xyz+position*q*.8;p.y+=q*1.9;
         p.xz+=vec2(sin(q*5.+m.z),cos(q*4.+m.z))*m.y*q;
-        s*=.45+q*1.1;f=.3*smoothstep(0.,.18,q)*(1.-smoothstep(.45,1.,q));cap=.5;}
+        s*=.45+q*1.1;f=.17*smoothstep(0.,.18,q)*(1.-smoothstep(.45,1.,q));cap=.5;}
       vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
       c=vec4(tint,f*smoothstep(.4,1.6,-v.z));gl_PointSize=min(s/max(.1,-v.z),cap)*scale;}`,
     fragmentShader: `uniform sampler2D map;varying vec4 c;void main(){float a=texture2D(map,gl_PointCoord).a;
@@ -155,7 +157,7 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
     const x = kiss ? range(-2.1, 2.1) : rnd() < .78 ? range(-2.6, 2.6) : side * range(5.5, 6);
     pa.push(x, kiss ? range(-28, -14) : range(12, 34), rnd(), range(.055, .095));
     pb.push(range(.065, .105), range(5, 10), rnd() * TAU, range(3.9, 5.4));
-    pc.push(...lin(pick(['#ff5fa2', '#ff86b8', '#e63e86', '#ffb3cf', '#f2557c'])).map(v => v * (kiss ? .62 : .85)));
+    pc.push(...lin(pick(['#c9728c', '#d79aac', '#a94a66', '#dcbcc4', '#b85a6c'])).map(v => v * (kiss ? .5 : .62)));
   }
   for (const [n, d, s] of [['a', pa, 4], ['b', pb, 4], ['tint', pc, 3]]) pg.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(d), s));
   pg.instanceCount = PETALS;
@@ -176,7 +178,7 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
 
   /* ── Kites ──────────────────────────────────────────── */
   const K = { p: [], c: [], a: [], q: [], i: [] };          // q: tail, string (both 0..1)
-  const KITES = [[16.5, 10.5, -17, '#ff4f6d', '#ffd36b'], [21, 13, -13.5, '#ffb52e', '#e8355a'], [13, 14.5, -21, '#36c5c9', '#fff1cf'], [19.5, 16.5, -20, '#a06bff', '#ff9ec0']];
+  const KITES = [[16.5, 10.5, -17, '#a83848', '#b39248'], [21, 13, -13.5, '#b07c2c', '#94303f'], [13, 14.5, -21, '#2f7478', '#b3a78c'], [19.5, 16.5, -20, '#64518c', '#a8707f']];
   KITES.forEach(([x, y, z, c1, c2], i) => {
     const a = [x, y, z, i * 1.9], one = lin(c1), two = lin(c2);
     const v = (px, py, c, tail = 0, str = 0) => { K.p.push(px, py, 0); K.c.push(...c); K.a.push(...a); K.q.push(tail, str); return K.p.length / 3 - 1; };
@@ -184,7 +186,7 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
     edge.forEach((e, j) => { const f = edge[(j + 1) % 4], c = j % 2 ? two : one; K.i.push(v(0, .15, c), v(...e, c), v(...f, c)); });
     const strip = (n, w, tail) => {
       for (let j = 0, l, r; j <= n; j++) {
-        const q = j / n, c = tail ? (j % 4 < 2 ? one : two) : [.30, .30, .38], h = w * (tail ? 1 - q * .6 : 1), nl = v(-h, 0, c, tail ? q + .001 : 0, tail ? 0 : q + .001), nr = v(h, 0, c, tail ? q + .001 : 0, tail ? 0 : q + .001);
+        const q = j / n, c = tail ? (j % 4 < 2 ? one : two) : [.20, .20, .23], h = w * (tail ? 1 - q * .6 : 1), nl = v(-h, 0, c, tail ? q + .001 : 0, tail ? 0 : q + .001), nr = v(h, 0, c, tail ? q + .001 : 0, tail ? 0 : q + .001);
         if (j) K.i.push(l, r, nr, l, nr, nl); l = nl; r = nr;
       }
     };
@@ -201,24 +203,9 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
       if(q.x>0.)w=mix(fly(t),fly(t-q.x*1.6),q.x)+low+vec3(.35,-3.2,-.35)*q.x+(R*position.x+vec3(.7,0.,.2)*sin(t*2.6-q.x*8.+a.w)*q.x*.45);
       else if(q.y>0.){w=mix(hand,fly(t),q.y)+R*position.x;w.y-=sin(q.y*3.1416)*.9;}
       else w=fly(t)+R*(position.x*d.x-position.y*d.y)+U*(position.x*d.y+position.y*d.x);
-      c=tint*(.62+.12*sin(t*.8+a.w+position.x*2.));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      c=tint*(.32+.07*sin(t*.8+a.w+position.x*2.));gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: 'varying vec3 c;void main(){gl_FragColor=vec4(c,1.);' + OUT,
   });
-
-  /* ── Aurora ribbon, drawn before the moon ───────────── */
-  const AU = new THREE.PlaneGeometry(1, 1, 56, 4);
-  add(THREE.Mesh, AU, {
-    ...light, uniforms: { t: time, boost }, side: THREE.DoubleSide,
-    vertexShader: `uniform float t;varying vec2 q;varying vec3 h;
-      void main(){q=uv;h=mod(vec3(t*.06,t*-.045,t*.11),6.2832);
-      float z=mix(-1.75,1.1,uv.x),e=.17+.07*sin(uv.x*7.+h.x)+.035*sin(uv.x*15.+h.y)+uv.y*(.40+.08*sin(uv.x*5.+h.y));
-      vec3 p=vec3(sin(z)*cos(e),sin(e),-cos(z)*cos(e))*366.;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform float boost;varying vec2 q;varying vec3 h;void main(){
-      float ray=.55+.25*sin(q.x*31.+h.x+2.*sin(q.x*9.+h.y))+.2*sin(q.x*67.+h.z+q.y);
-      float a=smoothstep(0.,.22,q.y)*(1.-q.y)*(1.-q.y)*smoothstep(0.,.2,q.x)*(1.-smoothstep(.78,1.,q.x));
-      a*=ray*(.6+.4*sin(q.x*6.+h.y));
-      gl_FragColor=vec4(mix(vec3(.10,.62,.50),vec3(.42,.20,.78),smoothstep(.1,.75,q.y)),a*(.5+.15*boost));${OUT}`,
-  }, -1);
 
   /* ── Shooting stars ─────────────────────────────────── */
   const SLOTS = 4, from = [], going = [], M = { p: [], i: [] };
@@ -232,11 +219,11 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
     vertexShader: `uniform float t;uniform vec4 from[${SLOTS}],going[${SLOTS}];varying vec3 q;
       void main(){int i=int(position.z+.5);vec4 f=from[i],g=going[i];float s=t-f.w,l=s/g.w,on=step(0.,s)*step(l,1.);
       vec3 d=normalize(g.xyz),p=f.xyz+g.xyz*s,side=normalize(cross(p,d));
-      p+=-d*position.y*min(length(g.xyz)*s,62.)+side*position.x*mix(1.5,.35,position.y);
+      p+=-d*position.y*min(length(g.xyz)*s,62.)+side*position.x*mix(.95,.2,position.y);
       q=vec3(position.xy,on*smoothstep(0.,.15,l)*(1.-smoothstep(.55,1.,l)));
       gl_Position=on*projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader: `varying vec3 q;void main(){float w=clamp(1.-q.x*q.x,0.,1.),y=1.-q.y;
-      gl_FragColor=vec4(mix(vec3(.45,.60,1.),vec3(1.,.95,.82),y*y),w*w*y*y*smoothstep(0.,.025,q.y)*q.z*.9);${OUT}`,
+      gl_FragColor=vec4(mix(vec3(.62,.74,1.),vec3(1.,.97,.90),y*y),w*w*y*y*smoothstep(0.,.025,q.y)*q.z*.7);${OUT}`,
   });
   meteors.visible = false;
   let finale = false, next = 5, slot = 0, busy = 0;
@@ -255,7 +242,6 @@ export function makeAmbience(scene, { glow, calm = false } = {}) {
     update(t, dt, focus) {
       time.value = calm ? t * .2 : t;
       if (focus) focusU.value.set(focus.x, focus.z);
-      boost.value += ((finale ? 1 : 0) - boost.value) * Math.min(1, dt * .5);
       if (calm) return;
       if (t > next) { shoot(t); next = t + (finale ? .7 + Math.random() * 1.7 : 7 + Math.random() * 9); }
       meteors.visible = t < busy;

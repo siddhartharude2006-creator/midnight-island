@@ -86,7 +86,7 @@ const RING_FS = `uniform float t,live;varying vec2 p;varying vec4 c;varying vec2
   void main(){float r=length(p),a;if(r>1.)discard;
     if(k.x<.5){float w=fract(t*.32+k.y);a=.5*band(r,.78,.05)+.13*(1.-r)+live*.32*band(r,w*.78,.07)*(1.-w);}
     else if(k.x<1.5)a=.85*band(r,.8,.08)+.22*band(r,.58,.14);
-    else a=.42*band(r,.74+.03*live*sin(t*1.6),.1)+.2*(1.-r);
+    else a=.24*band(r,.74+.03*live*sin(t*1.6),.1)+.07*(1.-r);
     gl_FragColor=vec4(c.rgb,a*c.a*(1.-smoothstep(.9,1.,r)));
     #include <colorspace_fragment>
   }`;
