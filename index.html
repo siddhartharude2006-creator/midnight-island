@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#11143a">
+<title>Meet me at midnight</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23d8324c' d='M16 28C2 18 4 6 11 6c3 0 5 3 5 4 0-1 2-4 5-4 7 0 9 12-5 22z'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600&family=Kalam:wght@400;700&family=Rozha+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="A 3D island at night"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<section id="lock" hidden>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28C2 18 4 6 11 6c3 0 5 3 5 4 0-1 2-4 5-4 7 0 9 12-5 22z"/><path class="hole" d="M16 11.5a2.6 2.6 0 0 1 1.3 4.8L18 20h-4l.7-3.7A2.6 2.6 0 0 1 16 11.5z"/></svg>
+  <h1>This island is for two</h1>
+  <form><label for="words">Your secret words</label><input id="words" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"><button class="go">Let me in</button><p id="lock-msg" role="status"></p></form>
+  <p id="lock-wait" role="status" hidden></p>
+</section>
+
+<main id="welcome">
+  <p class="when" id="w-count"></p>
+  <h1 id="w-names"></h1>
+  <p class="line">Two cities, one island. Who’s walking in?</p>
+  <div class="who">
+    <button data-role="one"></button>
+    <button data-role="two"></button>
+  </div>
+  <p class="small">Sound on is nicer.</p>
+</main>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div id="status" role="status"></div>
+    <div id="count"></div>
+    <button id="b-sound" class="round" aria-label="Turn sound off" aria-pressed="false">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16 9q3 3 0 6M18.5 6.5q5.5 5.5 0 11"/></svg>
+    </button>
+  </div>
+  <details id="places"><summary>Places</summary><ul></ul></details>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <button id="act" hidden></button>
+  <div class="talk">
+    <button id="b-say" class="round" aria-label="Say something"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg></button>
+    <button id="b-heart" class="round love" aria-label="Send a heart"><svg viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 8.5 5 11 5 12 7 12 8c0-1 1-3 3.5-3C20 5 22 13 12 20z"/></svg></button>
+  </div>
+</div>
+<button id="skip" hidden>Back to the island</button>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="big" aria-live="assertive"></div>
+
+<dialog id="d-photo"><div class="polaroid"></div><button class="close">Close</button></dialog>
+
+<dialog id="d-letter">
+  <button class="envelope" aria-label="Open the letter"><span></span></button>
+  <article class="paper" hidden><p class="to"></p><div class="body"></div><div class="pages"></div><p class="from"></p><button class="close">Fold it away</button></article>
+</dialog>
+
+<dialog id="d-wish"><form method="dialog" class="sheet">
+  <h2>Send up a wish</h2>
+  <label for="wish">It will be written under your lantern.</label>
+  <input id="wish" maxlength="48" autocomplete="off" placeholder="Same city by December">
+  <div class="row"><button type="button" class="close quiet">Not yet</button><button class="go">Let it go</button></div>
+</form></dialog>
+
+<dialog id="d-say"><form method="dialog" class="sheet">
+  <h2>Say something</h2>
+  <div class="quick"><button type="button">I love you</button><button type="button">I miss you</button><button type="button">Come here</button><button type="button">Follow me</button></div>
+  <label for="say">Or type it</label>
+  <input id="say" maxlength="80" autocomplete="off">
+  <div class="row"><button type="button" class="close quiet">Cancel</button><button class="go">Say it</button></div>
+</form></dialog>
+
+<dialog id="d-heart"><div class="sheet wide">
+  <h2>Draw a heart in the sky</h2>
+  <p id="h-hint"></p>
+  <canvas id="pad" width="800" height="600" aria-label="Drawing area"></canvas>
+  <div class="row"><button class="close quiet">Leave</button><button id="h-clear" class="quiet">Start over</button><button id="h-go" class="go">Light up the sky</button></div>
+</div></dialog>
+
+<dialog id="d-clock"><div class="sheet">
+  <h2 id="c-title"></h2><p id="c-text"></p>
+  <div class="row"><button class="close quiet">Close</button><button id="c-go" class="go"></button></div>
+</div></dialog>
+
+<script>window.LOCKED={"salt":"R8SxC1KtGXsdyelZOt5AzA==","rounds":600000}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
